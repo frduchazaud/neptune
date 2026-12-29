@@ -368,6 +368,8 @@ const secret = (g, i, nom) => {
 // Tout bouton qui ouvre le lecteur de QR codes passe par ici : il porte toujours l'icône.
 const lecteur = (action, texte, cls = "") => bouton(action, `<span>${texte}</span>${ICONE_QR}`, "", `${cls} avecicone`.trim());
 const saisieCode = s => `<label for="code">Demande-le à la personne qui a lancé la partie.</label><input type="text" id="code" value="${esc(s.invite.code)}" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" data-entree="rejoint">${message(s)}${bouton("rejoint", "Rejoindre", "", "go")}`;
+// Ligne du propriétaire de ce téléphone, surlignée dans les tableaux de scores.
+const SOI = ' class="soi" aria-current="true"';
 const debarque = () => lecteur("recupere", "Débarquer et récupérer le score");
 const VUES = {
   bienvenue: s => `<h1>Neptune</h1>${scene}<section class="panel"><h2>Qui monte à bord ?</h2>${champNom(s, "Ton nom, ton prénom ou ton surnom. Ce téléphone s'en souviendra.", "Monter à bord")}</section>`,
@@ -456,11 +458,12 @@ const VUES = {
     const entete = (par, nom) => { const actif = tri.par === par, bas = tri.sens < 0; return `<th scope="col"${actif ? ` aria-sort="${bas ? "descending" : "ascending"}"` : ""}>${bouton("trie", `${nom}<svg viewBox="0 0 10 10" aria-hidden="true">${actif ? `<path d="${bas ? "M1 3h8L5 8z" : "M1 7h8L5 2z"}" fill="currentColor"/>` : ""}</svg>`, par)}</th>`; };
     // Écart entre les deux cotes telles qu'elles s'affichent, pour que l'addition tombe juste à l'écran.
     const ecart = i => { const f = compte && f0(i); return f ? Math.round(f.elo) - Math.round(f.elo - f.variation) : null; };
+    const soi = G.soi(G.tous(s), s.moi)?.id;
     const teinte = x => x > 0 ? "plus" : x < 0 ? "moins" : "";
     const role = f.camp === "marins" ? "" : g.d.roles[f.gagnants[0]];
     return `${barre("Fin de partie")}<div class="row">${f.gagnants.slice(0, 3).map(i => tete(s, i, role)).join("")}</div><h2 style="font-size:42px">${titre}</h2>
     <section class="panel"><div class="duo"><div>Marins<div class="mot">${esc(g.d.marin)}</div></div><div>Sirènes<div class="mot">${esc(g.d.sirene)}</div></div></div>
-      <table class="score"><thead><tr><th colspan="2" scope="col">Joueur</th>${entete("points", "Points")}${entete("elo", "ELO")}</tr></thead><tbody>${ordre.map(i => `<tr><td>${tete(s, i, g.d.roles[i] === "marin" ? "" : g.d.roles[i])}</td><th scope="row">${nomDe(s, i)}<small>${LIB[g.d.roles[i]]}</small></th><td class="num ${teinte(pts[i])}">${signe(pts[i])}</td><td class="num">${joueur(i) ? Math.round(cote(i)) : "–"}${ecart(i) === null ? "" : `<small class="${teinte(ecart(i))}">${signe(ecart(i))}</small>`}</td></tr>`).join("")}</tbody></table>
+      <table class="score"><thead><tr><th colspan="2" scope="col">Joueur</th>${entete("points", "Points")}${entete("elo", "ELO")}</tr></thead><tbody>${ordre.map(i => `<tr${soi !== undefined && s.ids[i] === soi ? SOI : ""}><td>${tete(s, i, g.d.roles[i] === "marin" ? "" : g.d.roles[i])}</td><th scope="row">${nomDe(s, i)}<small>${LIB[g.d.roles[i]]}</small></th><td class="num ${teinte(pts[i])}">${signe(pts[i])}</td><td class="num">${joueur(i) ? Math.round(cote(i)) : "–"}${ecart(i) === null ? "" : `<small class="${teinte(ecart(i))}">${signe(ecart(i))}</small>`}</td></tr>`).join("")}</tbody></table>
       ${bouton("va", "Voir le rôle d'équipage", "classement", "lien")}</section>
     ${s.journal.some(p => p.cle === s.cle) ? `<div class="encours">${bouton("scores", `<span>Partager le score de cette partie</span>${ICONE_QR}`, "partie:fin", "avecicone")}${bouton("scores", `<span>Partager les scores de toutes les dernières parties</span>${ICONE_QR}`, "toutes:fin", "avecicone")}</div>` : ""}
     ${message(s)}${bouton("lance", "Rejouer avec d'autres mots", "", "go")}<div class="row wrap">${bouton("va", "Changer les réglages", "reglages")}${bouton("annule", "Annuler la dernière action", "", "lien")}</div>`;
@@ -487,7 +490,7 @@ const VUES = {
 
   invite: s => {
     const { cfg, num, noms } = s.invite, nom = k => noms ? esc(noms[k]) : `joueur ${k + 1}`;
-    if (embarque(s)) return `${barre("Partie en cours")}<section class="panel"><h2>Ton mot</h2><p>Quand le commandant a distribué les cartes, son téléphone affiche un QR code. Flashe-le pour recevoir ton mot.</p>${lecteur("scanne", "Flasher mon mot", "go")}<details${s.msg ? " open" : ""}><summary>Saisir le code à la place</summary>${saisieCode(s)}</details></section>
+    if (embarque(s)) return `${barre("Partie en cours")}<section class="panel"><h2>Ton mot</h2><p>Quand le commandant a distribué les cartes, son téléphone affiche un QR code. Flashe-le pour recevoir ton mot.</p>${lecteur("scanne", "Flasher mon mot", "go")}<details class="saisie"${s.msg ? " open" : ""}><summary>Saisir le code à la place</summary>${saisieCode(s)}</details></section>
       ${debarque()}${aDebarquer(s) ? bouton("revoir", "Revoir ma carte précédente") : ""}${bouton("quitte", "Quitter la partie", "attente")}
       <p><small>Le score se récupère une fois la partie terminée : le commandant touche « Partager le score de cette partie », puis tu flashes son QR code.</small></p>`;
     if (!cfg) return `${barre("Rejoindre")}<section class="panel"><h2>Scanner</h2><p>Vise le QR code affiché sur le téléphone principal.</p>${lecteur("scanne", "Scanner un QR code", "go")}</section><section class="panel"><h2>Saisir le code</h2>${saisieCode(s)}</section>`;
@@ -505,7 +508,8 @@ const VUES = {
     const chiffre = (nom, v) => `<div><dt>${nom}</dt><dd>${v}</dd></div>`;
     const fiche = ({ fiche: f, ...j }) => `<dl>${chiffre("Points au total", j.pts)}${j.pts !== f.pts ? chiffre("Dont avant l'ELO", j.pts - f.pts) : ""}${chiffre("Moyenne par partie", virgule(f.pts / f.parties))}${chiffre("Parties", f.parties)}${chiffre("Victoires", `${f.victoires} (${taux(f.victoires, f.parties)})`)}
       ${chiffre("Dernière variation", signe(f.variation))}${chiffre("Meilleur ELO", Math.round(f.meilleur))}${chiffre("Série en cours", pl(Math.abs(f.serie), f.serie > 0 ? "victoire" : "défaite"))}${Object.keys(LIB).filter(r => f.roles[r]).map(r => chiffre(`Victoires en ${LIB[r]}`, `${f.roles[r][1]} sur ${f.roles[r][0]}`)).join("")}</dl>`;
-    const ligne = j => `<details><summary><b class="num rang">${j.rang ?? "–"}</b>${portrait(j.id - 1)}<span class="x"><b>${esc(j.nom)}</b><small>${j.fiche ? `${pl(j.pts, "pt")}, moy. ${virgule(j.fiche.pts / j.fiche.parties)}<br>${pl(j.fiche.parties, "partie")}, ${taux(j.fiche.victoires, j.fiche.parties)} gagnées` : `${pl(j.pts, "point")}, ELO dès la prochaine partie`}</small></span><span class="num">${j.fiche ? Math.round(j.fiche.elo) : "–"}</span></summary>${j.fiche ? fiche(j) : ""}${bouton("demande", "Supprimer ce joueur", j.id, "lien")}</details>`;
+    const soi = G.soi(G.tous(s), s.moi)?.id;
+    const ligne = j => `<details${j.id === soi ? SOI : ""}><summary><b class="num rang">${j.rang ?? "–"}</b>${portrait(j.id - 1)}<span class="x"><b>${esc(j.nom)}</b><small>${j.fiche ? `${pl(j.pts, "pt")}, moy. ${virgule(j.fiche.pts / j.fiche.parties)}<br>${pl(j.fiche.parties, "partie")}, ${taux(j.fiche.victoires, j.fiche.parties)} gagnées` : `${pl(j.pts, "point")}, ELO dès la prochaine partie`}</small></span><span class="num">${j.fiche ? Math.round(j.fiche.elo) : "–"}</span></summary>${j.fiche ? fiche(j) : ""}${bouton("demande", "Supprimer ce joueur", j.id, "lien")}</details>`;
     return `${barre("Rôle d'équipage", s.g?.fin ? "fin" : "accueil")}
     ${cotes.length ? `<ol class="podium" aria-label="Podium">${[1, 0, 2].filter(i => cotes[i]).map(i => `<li class="m${i}"><span>${esc(cotes[i].nom)}</span>${portrait(cotes[i].id - 1)}<b class="num">${Math.round(cotes[i].fiche.elo)}</b></li>`).join("")}</ol>` : ""}
     ${message(s)}${xs.length ? `<section class="panel"><p><small>Touche un joueur pour voir toutes ses statistiques.</small></p><div class="ladder">${xs.map(ligne).join("")}</div>
