@@ -169,6 +169,8 @@ const demandeNom = (s, id) => {
 };
 // Met un joueur à la table d'après son QR code ; la répartition des rôles suit l'effectif.
 const assied = (s, badge) => { const r = G.flashe(s, badge, R.MAX); return { ...r, s: r.s.joueurs.length === s.joueurs.length ? r.s : roles(r.s) }; };
+// Un joueur flashé a son téléphone : la partie passe en « Chacun sur son téléphone », pour que son mot l'attende en QR code.
+const assiedFlashe = (s, badge) => { const r = assied(s, badge); return r.statut === "plein" ? r : { ...r, s: { ...r.s, multi: true } }; };
 const bascule = (xs, x) => xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x];
 const ouvreCode = (s, texte) => {
   const p = R.decodePartage(texte, PAIRES), cfg = p?.cfg ?? null, code = p?.code ?? texte;
@@ -633,7 +635,7 @@ const recoit = s => {
   if (scores) { const r = ajouteScores(s, scores); return { ...r.s, ecran: "classement", ouverte: false, msg: r.msg, dlg: null }; }
   if (abime) return { ...s, ecran: "classement", ouverte: false, msg: ABIME, dlg: null };
   // QR code d'un joueur ouvert depuis l'appareil photo : il est ajouté à la prochaine partie.
-  return badge ? { ...assied(preremplit(s), badge).s, ecran: "reglages", ouverte: false, msg: "", dlg: null } : rejointCode(s, texte);
+  return badge ? { ...assiedFlashe(preremplit(s), badge).s, ecran: "reglages", ouverte: false, msg: "", dlg: null } : rejointCode(s, texte);
 };
 // Sans nom enregistré, on le demande d'abord ; l'écran prévu (accueil, partie reçue par un lien, partie en cours) vient ensuite.
 const accueille = s => s.moi || s.ecran === "bienvenue" ? s : { ...s, ecran: "bienvenue", suite: s.ecran === "parametres" ? "accueil" : s.ecran, suiteMsg: s.msg, msg: "" };
@@ -726,7 +728,7 @@ const luJoueur = texte => {
   dernier = texte;
   const badge = G.decodeBadge(texte);
   if (!badge) { etatScan.textContent = "Ce QR code n'est pas celui d'un joueur. Chacun trouve le sien dans « " + ENTREES.moi + " »."; return false; }
-  const r = assied(S, badge);
+  const r = assiedFlashe(S, badge);
   if (r.statut === "plein") { etatScan.textContent = `La table est pleine : ${R.MAX} joueurs.`; return false; }
   S = r.s; garde(); peint();
   const nom = S.joueurs.find(j => j.id === r.id).nom, relu = flashes.includes(r.id);
