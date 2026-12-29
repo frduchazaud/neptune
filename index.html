@@ -76,6 +76,7 @@ small{font-size:15px;display:block;opacity:.85}
 .scene{margin:0 -16px;display:block;width:calc(100% + 32px)}
 dialog{border:0;border-radius:22px;background:var(--paper);color:var(--ink);padding:22px;width:min(420px,calc(100vw - 32px))}
 dialog::backdrop{background:#062a3dcc}dialog div{display:grid;gap:14px}dialog button:not(.go){background:var(--soft);color:var(--ink)}
+details{display:grid;gap:10px}summary{cursor:pointer;padding:12px 0;text-align:center;text-decoration:underline;text-underline-offset:3px}details>*+*{margin-top:10px}
 ul.rg{margin:0;padding-left:20px;display:grid;gap:8px}
 .bras{transform-origin:36px 98px}.avantbras{transform-origin:10px 94px}
 .ouverture .matelot{overflow:visible;clip-path:inset(-20px -40px 0 -80px)}
@@ -93,4 +94,4 @@ ul.rg{margin:0;padding-left:20px;display:grid;gap:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body><main id="app"><h1>Neptune</h1></main><footer id="version"></footer><dialog id="dlg" aria-label="Confirmation"></dialog>
 <dialog id="scan" aria-labelledby="scan-titre"><div><h2 id="scan-titre" style="font-size:27px">Scanner le QR code</h2><div class="viseur"><video id="scan-video" playsinline muted></video></div><p id="scan-etat" role="status"></p><label class="fichier" for="scan-photo">Choisir une photo du QR code<input type="file" id="scan-photo" accept="image/*"></label><ol id="scan-liste" class="chips" aria-label="Joueurs flashés"></ol><button type="button" id="scan-ferme">Fermer</button></div></dialog>
-<script src="version.js?v=1.0.0"></script><script src="mots.js?v=1.0.0"></script><script src="regles.js?v=1.0.0"></script><script src="joueurs.js?v=1.0.0"></script><script src="reprise.js?v=1.0.0"></script><script src="elo.js?v=1.0.0"></script><script src="lib/qrcode.js?v=1.0.0"></script><script src="scores.js?v=1.0.0"></script><script src="scan.js?v=1.0.0"></script><script src="aube.js?v=1.0.0"></script><script src="app.js?v=1.0.0"></script><script src="maj.js?v=1.0.0"></script></body></html>
+<script src="version.js?v=1.0.1"></script><script src="mots.js?v=1.0.1"></script><script src="regles.js?v=1.0.1"></script><script src="joueurs.js?v=1.0.1"></script><script src="reprise.js?v=1.0.1"></script><script src="elo.js?v=1.0.1"></script><script src="lib/qrcode.js?v=1.0.1"></script><script src="scores.js?v=1.0.1"></script><script src="scan.js?v=1.0.1"></script><script src="aube.js?v=1.0.1"></script><script src="app.js?v=1.0.1"></script><script src="maj.js?v=1.0.1"></script></body></html>

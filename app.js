@@ -14,7 +14,7 @@ const graine = () => Math.floor(Math.random() * 65536);
 const INIT = {
   v: 2, ecran: "accueil", joueurs: [1, 2, 3, 4, 5].map(id => G.neuf(id, `Joueur ${id}`)), absents: [], suiv: 6, journal: [], cle: null,
   u: 1, w: 1, surprise: false, protege: true, multi: false, sp: [], themes: MOTS.map(t => t[0]), perso: false,
-  mots: [], vus: [], g: null, passe: [], noms: [], ids: [], carte: 0, ouverte: false, mode: null, invite: { code: "", cfg: null, num: null, noms: null }, moi: null, suite: "accueil", partage: null, connue: null, joueeLe: 0, sansMoi: false, dlg: null, msg: ""
+  mots: [], vus: [], g: null, passe: [], noms: [], ids: [], carte: 0, ouverte: false, mode: null, invite: { code: "", cfg: null, num: null, noms: null }, embarque: 0, moi: null, suite: "accueil", partage: null, connue: null, joueeLe: 0, sansMoi: false, dlg: null, msg: ""
 };
 
 /* ---------- Dessins ---------- */
@@ -105,6 +105,8 @@ ${Aube.eclaire(`<g class="vol"><g transform="translate(266 47) scale(.92)">${sir
 /* ---------- Lecture de l'état ---------- */
 // Partie rejointe dont on attend le score : proposée à l'accueil pendant un jour, ou jusqu'à ce qu'on crée soi-même une partie.
 const aDebarquer = s => !!s.invite.cfg && s.invite.num !== null && s.invite.depuis > Math.max(s.joueeLe ?? 0, maintenant() - 86400);
+// Embarqué : on a présenté son QR code au commandant (heure en secondes) et on attend son mot. Même durée de validité.
+const embarque = s => s.embarque > Math.max(s.joueeLe ?? 0, maintenant() - 86400);
 const reglage = s => R.ajuste(s.joueurs.length, s);
 const nomDe = (s, i) => esc(s.noms[i] ?? `Joueur ${i + 1}`);
 const reserve = s => [
@@ -170,7 +172,9 @@ const assied = (s, badge) => { const r = G.flashe(s, badge, R.MAX); return { ...
 const bascule = (xs, x) => xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x];
 const ouvreCode = (s, texte) => {
   const p = R.decodePartage(texte, PAIRES), cfg = p?.cfg ?? null, code = p?.code ?? texte;
-  return { ...s, ecran: "invite", ouverte: false, msg: cfg ? "" : code ? "Ce code n'est pas valide. Vérifie les 12 caractères." : "", invite: { code, cfg, num: null, noms: p?.noms ?? null } };
+  const t = { ...s, ecran: "invite", ouverte: false, msg: cfg ? "" : code ? "Ce code n'est pas valide. Vérifie les 12 caractères." : "" };
+  // Mot reçu : l'attente est finie. Code refusé pendant l'attente : la carte d'une partie précédente reste disponible.
+  return !cfg && embarque(s) ? { ...t, invite: { ...s.invite, code } } : { ...t, embarque: 0, invite: { code, cfg, num: null, noms: p?.noms ?? null } };
 };
 
 const MAJ = {
@@ -213,6 +217,7 @@ const MAJ = {
   demande: (s, x) => {
     if (x === "donne") return { ...s, dlg: { a: "lance", titre: "Distribuer de nouveaux mots ? La partie en cours sera abandonnée.", ok: "Nouvelle donne" } };
     if (x === "abandon") return { ...s, dlg: { a: "abandonne", titre: "Abandonner le navire ?", texte: "La partie en cours sera effacée. Elle ne comptera ni dans les points ni dans l'ELO.", ok: "Abandonner le navire" } };
+    if (x === "quitte") return { ...s, dlg: { a: "quitte", titre: "Quitter la partie ?", texte: "Ta carte sera effacée de ce téléphone. Si tu n'as pas récupéré le score, cette partie ne comptera pas ici.", ok: "Quitter la partie" } };
     if (x === "zero") return { ...s, dlg: { a: "zero", titre: "Remettre le rôle d'équipage à zéro ?", texte: "L'ELO, les points et les statistiques de tous les joueurs seront effacés. Leurs noms restent en mémoire.", ok: "Remettre à zéro" } };
     if (x === "tout") return { ...s, dlg: { a: "effaceTout", titre: "Supprimer les données du jeu ?", texte: "Tout sera effacé de ce navigateur, sans retour possible, et Neptune s'ouvrira comme la première fois. Pour garder les scores, partage-les d'abord depuis le rôle d'équipage.", ok: "Tout supprimer" } };
     const j = G.tous(s).find(k => k.id === +x);
@@ -246,6 +251,10 @@ const MAJ = {
   numero: (s, x) => ({ ...s, ouverte: false, invite: { ...s.invite, num: +x, depuis: s.invite.depuis ?? maintenant() }, connue: { date: maintenant(), noms: s.invite.noms ?? null, num: +x } }),
   autreNum: s => ({ ...s, ouverte: false, invite: { ...s.invite, num: null } }),
   autreCode: s => ouvreCode(s, ""),
+  embarque: s => ({ ...s, ecran: "invite", ouverte: false, msg: "", embarque: maintenant(), invite: aDebarquer(s) ? { ...s.invite, code: "" } : INIT.invite }),
+  revoir: s => ({ ...s, ecran: "invite", ouverte: false, msg: "", embarque: 0 }),
+  // x = « attente » : on renonce à embarquer, sans toucher à la carte d'une partie précédente.
+  quitte: (s, x) => ({ ...s, ecran: "accueil", ouverte: false, msg: "", embarque: 0, invite: x === "attente" ? s.invite : INIT.invite }),
   copie: s => { copieLien(lienPartie(s)); return s; },
   partage: s => {
     const url = lienPartie(s), envoi = { title: "Neptune", text: `Rejoins ma partie de Neptune (code ${R.encode(s.g.cfg)})`, url };
@@ -318,6 +327,7 @@ const ajouteScores = (s, paquet, avant = { ajoutees: 0, deja: 0 }) => {
   if (x.ajoutees && p && moi && P.dateDe(p) > vue && p.ids.includes(moi.id)) r.s = { ...r.s, connue: { date: P.dateDe(p), ids: p.ids } };
   // Le score de la partie rejointe est arrivé : on a débarqué. Deux minutes de marge pour des horloges mal accordées.
   if (x.ajoutees && s.invite.num !== null && paquet.parties.some(p => p.date > (s.invite.depuis ?? 0) - 120)) r.s = { ...r.s, invite: INIT.invite };
+  if (x.ajoutees && s.embarque && paquet.parties.some(p => p.date > s.embarque - 120)) r.s = { ...r.s, embarque: 0 };
   return { ...r, msg: n ? `${pl(n, "partie")} ajoutée${n > 1 ? "s" : ""}${r.deja ? `, ${r.deja} déjà connue${r.deja > 1 ? "s" : ""}` : ""}.` : r.deja > 1 ? "Ces parties sont déjà dans le rôle d'équipage." : "Cette partie est déjà dans le rôle d'équipage." };
 };
 const dessineQR = (q, nom = "QR code de la partie") => {
@@ -353,13 +363,14 @@ const secret = (g, i, nom) => {
 
 // Tout bouton qui ouvre le lecteur de QR codes passe par ici : il porte toujours l'icône.
 const lecteur = (action, texte, cls = "") => bouton(action, `<span>${texte}</span>${ICONE_QR}`, "", `${cls} avecicone`.trim());
+const saisieCode = s => `<label for="code">Demande-le à la personne qui a lancé la partie.</label><input type="text" id="code" value="${esc(s.invite.code)}" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" data-entree="rejoint">${message(s)}${bouton("rejoint", "Rejoindre", "", "go")}`;
 const debarque = () => lecteur("recupere", "Débarquer et récupérer le score");
 const VUES = {
   bienvenue: s => `<h1>Neptune</h1>${scene}<section class="panel"><h2>Qui monte à bord ?</h2>${champNom(s, "Ton nom, ton prénom ou ton surnom. Ce téléphone s'en souviendra.", "Monter à bord")}</section>`,
 
   accueil: s => `<h1>Neptune</h1><p style="font-size:min(17px,calc((100vw - 32px)*.0465))">Un mot secret chacun. Un intrus parmi vous.<br>Décrivez. Bluffez. Votez.</p>${scene}<div class="nuit"></div>
     ${s.g && !s.g.fin ? `<div class="encours">${bouton("va", "Reprendre la partie", s.reprise || "tour", "go reprend")}${bouton("demande", "Abandonner le navire", "abandon")}</div>` : ""}
-    ${aDebarquer(s) ? `<div class="encours">${bouton("va", "Revoir ma carte", "invite")}${debarque()}</div>` : ""}
+    ${aDebarquer(s) ? `<div class="encours">${bouton("revoir", "Revoir ma carte")}${debarque()}</div>` : ""}
     <div class="trio">${bouton("va", ENTREES.jouer, "reglages", "go")}${bouton("va", ENTREES.rejoindre, "invite", "go")}${bouton("monQR", `<span>${ENTREES.moi}</span>${ICONE_QR}`, "", "go avecicone")}</div>
     <div class="bord">${PAVILLON}<div><p class="mot ${tailleNom(s.moi?.nom ?? "")}">${esc(s.moi?.nom ?? "")}</p><p class="mot">sur le bord !</p></div>${MATELOT}</div>
     ${bouton("va", "Rôle d'équipage", "classement")}
@@ -454,7 +465,7 @@ const VUES = {
   moi: s => {
     const { moi } = s;
     if (!moi || s.edite) return `${barre("Mon QR code")}<section class="panel"><h2>Ton nom</h2>${champNom(s, "Il change aussi dans le rôle d'équipage de ce téléphone.", "Enregistrer")}</section>`;
-    return `${barre("Mon QR code")}<section class="panel" style="text-align:center"><h2>${esc(moi.nom)}</h2>${dessineQR(matrice(lien(G.encodeBadge(moi))), `QR code de ${moi.nom}`)}<p>Montre-le à la personne qui crée la partie : elle le flashe et tu es dans la liste.</p>${bouton("edite", "Changer de nom")}</section><p><small>Ce QR code contient ton nom et un identifiant tiré au hasard, qui te fait garder tes scores même si tu changes de nom.</small></p>`;
+    return `${barre("Mon QR code")}<section class="panel" style="text-align:center"><h2>${esc(moi.nom)}</h2>${dessineQR(matrice(lien(G.encodeBadge(moi))), `QR code de ${moi.nom}`)}<p>Montre-le à la personne qui crée la partie : elle le flashe et tu es dans la liste.</p>${bouton("embarque", "Aller à la partie en cours", "", "go")}${bouton("edite", "Changer de nom")}</section><p><small>Ce QR code contient ton nom et un identifiant tiré au hasard, qui te fait garder tes scores même si tu changes de nom.</small></p>`;
   },
 
   scores: s => {
@@ -471,13 +482,16 @@ const VUES = {
   },
 
   invite: s => {
-    const { cfg, num, code, noms } = s.invite, nom = k => noms ? esc(noms[k]) : `joueur ${k + 1}`;
-    if (!cfg) return `${barre("Rejoindre")}<section class="panel"><h2>Scanner</h2><p>Vise le QR code affiché sur le téléphone principal.</p>${lecteur("scanne", "Scanner un QR code", "go")}</section><section class="panel"><h2>Saisir le code</h2><label for="code">Demande-le à la personne qui a lancé la partie.</label><input type="text" id="code" value="${esc(code)}" placeholder="XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" data-entree="rejoint">${message(s)}${bouton("rejoint", "Rejoindre", "", "go")}</section>`;
+    const { cfg, num, noms } = s.invite, nom = k => noms ? esc(noms[k]) : `joueur ${k + 1}`;
+    if (embarque(s)) return `${barre("Partie en cours")}<section class="panel"><h2>Ton mot</h2><p>Quand le commandant a distribué les cartes, son téléphone affiche un QR code. Flashe-le pour recevoir ton mot.</p>${lecteur("scanne", "Flasher mon mot", "go")}<details${s.msg ? " open" : ""}><summary>Saisir le code à la place</summary>${saisieCode(s)}</details></section>
+      ${debarque()}${aDebarquer(s) ? bouton("revoir", "Revoir ma carte précédente") : ""}${bouton("quitte", "Quitter la partie", "attente")}
+      <p><small>Le score se récupère une fois la partie terminée : le commandant touche « Partager le score de cette partie », puis tu flashes son QR code.</small></p>`;
+    if (!cfg) return `${barre("Rejoindre")}<section class="panel"><h2>Scanner</h2><p>Vise le QR code affiché sur le téléphone principal.</p>${lecteur("scanne", "Scanner un QR code", "go")}</section><section class="panel"><h2>Saisir le code</h2>${saisieCode(s)}</section>`;
     const g = R.partie(cfg);
     if (num === null) return `${barre("Rejoindre")}<h2>${noms ? "Qui es-tu ?" : "Quel est ton numéro ?"}</h2><p>${noms ? "Touche ton nom pour recevoir ta carte." : "Il est affiché à côté de ton nom sur le téléphone principal."}</p><div class="grid">${Array.from({ length: cfg.n }, (_, i) => bouton("numero", noms ? `<b>${esc(noms[i])}</b>` : `<span class="num" style="font-size:30px">${i + 1}</span>`, i)).join("")}</div>${bouton("autreCode", "Saisir un autre code", "", "lien")}`;
     return `${barre(noms ? nom(num) : `Joueur ${num + 1}`)}${s.ouverte ? `<div class="carte" id="carte" tabindex="-1">${secret(g, num, nom)}</div>${bouton("va", "Cacher", "invite", "go")}` : `<button type="button" class="carte" id="carte" data-a="voir">${portrait(num)}<h2>Ta carte</h2><span>Touche pour voir ton mot à l'abri des regards.</span></button>`}
-      ${debarque()}<p><small>Les votes et les éliminations se font sur le téléphone principal. Une fois la partie terminée, touche-y « Partager le score de cette partie », puis flashe ici le QR code affiché.</small></p>
-      <div class="row wrap">${bouton("autreNum", noms ? "Changer de joueur" : "Changer de numéro")}${bouton("autreCode", "Partie suivante")}</div>`;
+      ${debarque()}${bouton("demande", "Quitter la partie", "quitte")}<p><small>Les votes et les éliminations se font sur le téléphone principal. Une fois la partie terminée, touche-y « Partager le score de cette partie », puis flashe ici le QR code affiché.</small></p>
+      ${bouton("autreNum", noms ? "Changer de joueur" : "Changer de numéro", "", "lien")}`;
   },
 
   classement: s => {
@@ -609,7 +623,7 @@ const envoie = (a, x) => {
 // Partie reçue par l'adresse. Le code est retiré de l'adresse une fois lu, pour qu'un rechargement garde l'écran en cours.
 const rejointCode = (s, texte) => {
   const p = R.decodePartage(texte, PAIRES), meme = s.invite.cfg && R.encode(p.cfg) === R.encode(s.invite.cfg);
-  return meme ? { ...s, ecran: "invite", ouverte: false, msg: "", dlg: null, invite: { ...s.invite, noms: p.noms ?? s.invite.noms } } : { ...ouvreCode(s, texte), dlg: null };
+  return meme ? { ...s, embarque: 0, ecran: "invite", ouverte: false, msg: "", dlg: null, invite: { ...s.invite, noms: p.noms ?? s.invite.noms } } : { ...ouvreCode(s, texte), dlg: null };
 };
 const ABIME = "Ces scores sont arrivés incomplets ou abîmés : rien n'a été ajouté. Demande à les recevoir de nouveau.";
 const recoit = s => {
