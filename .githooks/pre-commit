@@ -1,0 +1,12 @@
+#!/bin/sh
+# Incrémente le dernier nombre de la version : 1.0.0 -> 1.0.1.
+# Un numéro changé à la main (passage à 1.1.0, par exemple) est gardé tel quel.
+set -e
+v=$(sed -n 's/.*VERSION = "\([0-9.]*\)".*/\1/p' version.js)
+avant=$(git show HEAD:version.js 2>/dev/null | sed -n 's/.*VERSION = "\([0-9.]*\)".*/\1/p')
+if [ "$v" = "$avant" ]; then n="${v%.*}.$((${v##*.} + 1))"; else n="$v"; fi
+sed "s/\"$v\"/\"$n\"/" version.js > version.js.tmp && mv version.js.tmp version.js
+# Les adresses des scripts portent la version : une page n'utilise jamais les fichiers d'une autre.
+sed "s/?v=[0-9.]*/?v=$n/g" index.html > index.html.tmp && mv index.html.tmp index.html
+git add version.js index.html
+echo "Version $n"

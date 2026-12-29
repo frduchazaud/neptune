@@ -1,0 +1,57 @@
+NEPTUNE - LICENCE D'USAGE FAMILIAL PRIVÉ
+Copyright (c) 2026 frduchazaud. Tous droits réservés.
+(English version below)
+
+1. Usage autorisé. Cette application est destinée uniquement à un usage privé
+   et non commercial par la famille du titulaire des droits, frduchazaud.
+
+2. Usage interdit aux tiers. Toute personne extérieure à cette famille n'a pas
+   le droit d'utiliser, de copier, de modifier, de publier, de distribuer,
+   d'héberger, de vendre ou de concéder sous licence tout ou partie de
+   l'application, de son code ou de ses contenus, sauf accord écrit préalable
+   du titulaire.
+
+3. Accès public. Le fait que le site ou le code soit accessible en ligne
+   n'accorde aucun droit d'usage. Font seuls exception les droits que la loi
+   ou les conditions d'utilisation de GitHub accordent d'office à chacun.
+
+4. Composants tiers. Les éléments suivants ne sont pas couverts par la présente
+   licence et restent soumis à la leur :
+   - lib/qrcode.js (Kazuhiko Arase), licence MIT ;
+   - lib/jsQR.js (jsQR), licence Apache 2.0, voir lib/jsQR-LICENSE.txt ;
+   - polices Lilita One et Rubik, chargées depuis Google Fonts.
+
+5. Absence de garantie. L'application est fournie en l'état, sans aucune
+   garantie. Dans les limites permises par la loi, le titulaire n'est pas
+   responsable des dommages liés à son utilisation.
+
+En cas de divergence entre les deux versions, la version française prévaut.
+
+------------------------------------------------------------------------------
+
+NEPTUNE - PRIVATE FAMILY USE LICENSE
+Copyright (c) 2026 frduchazaud. All rights reserved.
+
+1. Permitted use. This application is intended solely for private,
+   non-commercial use by the family of the rights holder, frduchazaud.
+
+2. No use by third parties. Anyone outside that family may not use, copy,
+   modify, publish, distribute, host, sell or sublicense all or any part of the
+   application, its code or its content without the prior written consent of
+   the rights holder.
+
+3. Public access. The fact that the site or the code can be reached online
+   grants no right of use. The only exceptions are the rights that the law or
+   the GitHub Terms of Service automatically grant to everyone.
+
+4. Third-party components. The following are not covered by this license and
+   remain subject to their own:
+   - lib/qrcode.js (Kazuhiko Arase), MIT License;
+   - lib/jsQR.js (jsQR), Apache License 2.0, see lib/jsQR-LICENSE.txt;
+   - Lilita One and Rubik fonts, loaded from Google Fonts.
+
+5. No warranty. The application is provided "as is", without warranty of any
+   kind. To the extent permitted by law, the rights holder is not liable for
+   any damage arising from its use.
+
+If the two versions differ, the French version prevails.
