@@ -808,6 +808,19 @@ photo.addEventListener("change", async () => {
 document.addEventListener("visibilitychange", () => { if (document.hidden && eteint) fermeScan(); });
 // Un écran qui passe en arrière-plan recache la carte.
 document.addEventListener("visibilitychange", () => { if (document.hidden && S.ouverte) { S = { ...S, ouverte: false }; peint(); } });
+/* Toujours à la verticale. L'application installée est verrouillée par le manifeste ; un onglet de navigateur ne peut pas l'être,
+   donc un téléphone couché y affiche une invitation à le redresser. On lit l'orientation de l'appareil, pas les proportions de la page :
+   un clavier ouvert peut la rendre plus large que haute. Ordinateurs et tablettes ne sont pas concernés. */
+const couche = document.getElementById("couche");
+const estCouche = () => { const e = window.screen, a = e.orientation?.type ?? (Math.abs(window.orientation ?? 0) === 90 ? "landscape" : "portrait"); return a.startsWith("landscape") && Math.min(e.width, e.height) < 600 && matchMedia("(pointer:coarse)").matches; };
+const redresse = () => {
+  const x = estCouche();
+  if (x === couche.classList.contains("vue")) return;
+  couche.classList.toggle("vue", x);
+  try { x ? couche.showPopover() : couche.hidePopover(); } catch { /* sans popover : position fixe, au-dessus de la page */ }
+};
+try { screen.orientation.lock("portrait").catch(() => {}); } catch { /* refusé dans un onglet */ }
+screen.orientation?.addEventListener?.("change", redresse); addEventListener("orientationchange", redresse); addEventListener("resize", redresse); redresse();
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => S);
 document.getElementById("version").innerHTML = `<button type="button" data-a="parametres">Version ${VERSION}</button>`;
