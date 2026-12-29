@@ -176,7 +176,12 @@ const ouvreCode = (s, texte) => {
   const p = R.decodePartage(texte, PAIRES), cfg = p?.cfg ?? null, code = p?.code ?? texte;
   const t = { ...s, ecran: "invite", ouverte: false, msg: cfg ? "" : code ? "Ce code n'est pas valide. Vérifie les 12 caractères." : "" };
   // Mot reçu : l'attente est finie. Code refusé pendant l'attente : la carte d'une partie précédente reste disponible.
-  return !cfg && embarque(s) ? { ...t, invite: { ...s.invite, code } } : { ...t, embarque: 0, invite: { code, cfg, num: null, noms: p?.noms ?? null } };
+  return !cfg && embarque(s) ? { ...t, invite: { ...s.invite, code } } : { ...t, embarque: 0, invite: { code, cfg, num: null, noms: p?.noms ?? null, ids: p?.ids ?? null } };
+};
+// Le propriétaire du téléphone reçoit directement sa carte, encore cachée ; s'il n'est pas reconnu avec certitude, il choisit dans la liste.
+const attribue = s => {
+  const { cfg, num, noms, ids } = s.invite, i = s.ecran === "invite" && cfg && num === null ? G.place(s.moi, noms, ids) : -1;
+  return i < 0 ? s : MAJ.numero(s, i);
 };
 
 const MAJ = {
@@ -249,7 +254,7 @@ const MAJ = {
     return { ...s, mots: [...s.mots, ...neufs], perso: s.perso || !!neufs.length, msg: `${pl(neufs.length, "paire")} ajoutée${neufs.length > 1 ? "s" : ""}${ls.length > neufs.length ? `, ${ls.length - neufs.length} ignorée(s) : doublon ou format différent de « mot / mot »` : ""}.` };
   },
   oublie: (s, x) => ({ ...s, mots: s.mots.filter((_, i) => i !== +x), msg: "" }),
-  rejoint: s => ouvreCode(s, document.getElementById("code").value),
+  rejoint: s => attribue(ouvreCode(s, document.getElementById("code").value)),
   numero: (s, x) => ({ ...s, ouverte: false, invite: { ...s.invite, num: +x, depuis: s.invite.depuis ?? maintenant() }, connue: { date: maintenant(), noms: s.invite.noms ?? null, num: +x } }),
   autreNum: s => ({ ...s, ouverte: false, invite: { ...s.invite, num: null } }),
   autreCode: s => ouvreCode(s, ""),
@@ -282,7 +287,8 @@ const MAJ = {
     const nom = G.propre(document.getElementById("moi-nom").value).slice(0, 24).trim();
     if (!nom) return { ...s, msg: "Écris ton nom." };
     const moi = { uid: s.moi?.uid ?? uid(), nom }, t = G.identifie(s, s.moi?.nom, moi), ici = G.tous(t).find(j => j.uid === moi.uid);
-    return { ...t, moi, edite: false, msg: s.ecran === "bienvenue" ? s.suiteMsg ?? "" : "", suiteMsg: "", noms: t.noms.map((n, i) => ici && t.ids[i] === ici.id ? ici.nom : n), ecran: s.ecran === "bienvenue" ? s.suite : s.ecran };
+    const u = { ...t, moi, edite: false, msg: s.ecran === "bienvenue" ? s.suiteMsg ?? "" : "", suiteMsg: "", noms: t.noms.map((n, i) => ici && t.ids[i] === ici.id ? ici.nom : n), ecran: s.ecran === "bienvenue" ? s.suite : s.ecran };
+    return s.ecran === "bienvenue" ? attribue(u) : u;
   },
   flashe: s => {
     const v = G.valideTous(s);
@@ -302,16 +308,17 @@ const MAJ = {
 // Le lien de partage ouvre toujours une version publique : celle-ci si elle est hébergée hors cadre, sinon l'adresse officielle.
 const ADRESSE = "https://frduchazaud.github.io/neptune/";
 const lien = partage => { try { if (window.top === window && location.protocol === "https:") return `${location.origin}${location.pathname}#${partage}`; } catch { /* dans un cadre */ } return `${ADRESSE}#${partage}`; };
-const lienPartie = s => lien(R.encodePartage(R.encode(s.g.cfg), s.noms));
+const uidsPartie = s => s.ids.map(id => G.tous(s).find(j => j.id === id)?.uid);
+const lienPartie = (s, noms = s.noms, uids = uidsPartie(s)) => lien(R.encodePartage(R.encode(s.g.cfg), noms, uids));
 const dit = msg => { S = { ...S, msg }; peint(); };
 const copieLien = url => (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => dit("Lien copié."), () => dit("Copie refusée par le navigateur : montre le QR code ou dicte le code."));
 // Au-delà de 69 modules de côté (version 13), un QR code se lit mal sur un écran de téléphone : on y met le code sans les noms.
 const QR_MAX = 69;
 const matrice = texte => { const q = qrcode(0, "M"); q.addData(texte); q.make(); return q; };
 const qrPartie = s => {
-  let q = null;
-  try { q = matrice(lienPartie(s)); } catch { /* texte trop long pour un QR code */ }
-  return q && q.getModuleCount() <= QR_MAX ? { q, noms: true } : { q: matrice(lien(R.encode(s.g.cfg))), noms: false };
+  // Du plus complet au plus court : noms et identifiants, noms seuls, identifiants seuls.
+  const essai = (noms, uids) => { try { const q = matrice(lienPartie(s, noms, uids)); return q.getModuleCount() <= QR_MAX ? { q, noms: !!noms } : null; } catch { return null; /* texte trop long pour un QR code */ } };
+  return essai(s.noms, uidsPartie(s)) ?? essai(s.noms, []) ?? essai(null, uidsPartie(s)) ?? { q: matrice(lienPartie(s, null, [])), noms: false };
 };
 // Scores à partager, et leur découpage en QR codes. La correction d'erreurs est réduite (L) : ces codes s'affichent sur un écran, sans salissure.
 // Une partie trop longue pour QR_MAX a droit à un code plus dense, jusqu'à QR_DENSE ; au-delà, seul le lien la contient.
@@ -413,7 +420,7 @@ const VUES = {
     if (!s.multiG) return `${barre(`Carte ${s.carte + 1} sur ${g.cfg.n}`)}${voirCarte(s.carte, "suivante", s.carte + 1 < g.cfg.n ? "Cacher et passer au suivant" : "Cacher et commencer")}`;
     if (s.choix != null) return `${barre("Carte", "donne")}${voirCarte(s.choix, "referme", "Cacher et revenir au code")}${s.ouverte ? "" : bouton("referme", "Cacher et revenir au code")}`;
     const code = R.encode(g.cfg), { q, noms } = qrPartie(s);
-    return `${barre("Chacun sur son téléphone")}<section class="panel" style="text-align:center"><p>Scanne ce QR code avec l'appareil photo de chaque téléphone.</p>${dessineQR(q)}<div class="code">${code}</div>${bouton("partage", "Partager la partie", "", "go")}${bouton("copie", "Copier le lien")}${message(s)}<p><small>La partie s'ouvre directement, chacun touche ensuite ${noms ? "son nom" : "son numéro : il y a trop de noms pour un QR code lisible, mais le lien partagé les contient"}. On peut aussi saisir le code dans « ${ENTREES.rejoindre} ».</small></p></section>
+    return `${barre("Chacun sur son téléphone")}<section class="panel" style="text-align:center"><p>Scanne ce QR code avec l'appareil photo de chaque téléphone.</p>${dessineQR(q)}<div class="code">${code}</div>${bouton("partage", "Partager la partie", "", "go")}${bouton("copie", "Copier le lien")}${message(s)}<p><small>Chaque joueur reconnu arrive directement sur sa carte. Les autres touchent ${noms ? "leur nom" : "leur numéro : il y a trop de noms pour un QR code lisible, mais le lien partagé les contient"}. On peut aussi saisir le code dans « ${ENTREES.rejoindre} ».</small></p></section>
       <section class="panel"><h2>Numéros</h2><p>Touche un nom pour voir sa carte sur ce téléphone.</p><div class="grid">${s.noms.map((_, i) => bouton("regarde", `<span class="num" style="font-size:28px">${i + 1}</span><span>${nomDe(s, i)}</span>`, i)).join("")}</div></section>${bouton("va", "Tout le monde a vu son mot", "tour", "go")}`;
   },
 
@@ -631,7 +638,7 @@ const envoie = (a, x) => {
 // Partie reçue par l'adresse. Le code est retiré de l'adresse une fois lu, pour qu'un rechargement garde l'écran en cours.
 const rejointCode = (s, texte) => {
   const p = R.decodePartage(texte, PAIRES), meme = s.invite.cfg && R.encode(p.cfg) === R.encode(s.invite.cfg);
-  return meme ? { ...s, embarque: 0, ecran: "invite", ouverte: false, msg: "", dlg: null, invite: { ...s.invite, noms: p.noms ?? s.invite.noms } } : { ...ouvreCode(s, texte), dlg: null };
+  return attribue(meme ? { ...s, embarque: 0, ecran: "invite", ouverte: false, msg: "", dlg: null, invite: { ...s.invite, noms: p.noms ?? s.invite.noms, ids: p.ids ?? s.invite.ids } } : { ...ouvreCode(s, texte), dlg: null });
 };
 const ABIME = "Ces scores sont arrivés incomplets ou abîmés : rien n'a été ajouté. Demande à les recevoir de nouveau.";
 const recoit = s => {

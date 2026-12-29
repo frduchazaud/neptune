@@ -58,6 +58,8 @@ for (let k = 0; k < 3000; k++) {
   assert(/^[\w.-]+$/.test(t)); const p = R.decodePartage("https://x.fr/neptune/#" + t, P);
   assert.deepStrictEqual(p.noms, noms); assert.equal(p.code, code);
   assert.equal(R.decodePartage(code, P).noms, null); assert.equal(R.decodePartage(code + ".@@", P).noms, null); assert.equal(R.decodePartage(R.encodePartage(code, noms.slice(1)), P).noms, null);
+  { const ids = noms.map((_, i) => i % 2 ? `a-_${"BCDEFGHIJKLMNOPQRSTUVWXYZ"[i]}12345678` : undefined), q = R.decodePartage(R.encodePartage(code, noms, ids), P), z = R.decodePartage(R.encodePartage(code, null, ids), P);
+    assert.deepEqual([q.noms, q.ids], [noms, ids.map(x => x?.slice(0, 4) ?? "")]); assert.deepEqual([z.noms, z.ids], [null, q.ids]); assert.equal(R.decodePartage(R.encodePartage(code, noms, ids.slice(1)), P).ids, null); assert.equal(R.decodePartage(t, P).ids, null); }
 }
 let faux = 0; const c0 = R.encode({ idx: 3, graine: 9, n: 5, u: 1, w: 1, sp: [] });
 for (let i = 0; i < 14; i++) for (const c of "0123456789ABCDEFGHJKMNPQRSTVWXYZ") if (c0[i] !== "-" && c0[i] !== c && R.decode(c0.slice(0, i) + c + c0.slice(i + 1), P)) faux++;
@@ -93,6 +95,10 @@ for (let k = 0; k < 3000; k++) {
   const vide = () => ({ joueurs: [1, 2, 3, 4, 5].map(i => G.neuf(i, `Joueur ${i}`)), absents: [], suiv: 6 }), U = k => String(k).padStart(12, "x");
   for (const nom of ["Zoé", "李雷", "🦑 Kraken", "O'Brien & <b>", "a".repeat(24)]) assert.deepStrictEqual(G.decodeBadge("https://x.fr/neptune/#" + G.encodeBadge({ uid: U(1), nom })), { uid: U(1), nom });
   for (const t of ["", "J.x.y", "J." + U(1) + ".@@", "J." + U(1) + "._w", G.encodeBadge({ uid: U(1), nom: "a".repeat(25) }), G.encodeBadge({ uid: U(1), nom: "  " })]) assert.equal(G.decodeBadge(t), null, t);
+  { const moi = { uid: "abcdefghijkl", nom: "Ada" }, v = (noms, ids) => G.place(moi, noms, ids);
+    assert.equal(v(["Zoé", " ADA", "Max"]), 1); assert.equal(v(["Zoé", "Max"]), -1); assert.equal(v(null, null), -1); assert.equal(G.place(null, ["Ada"], null), -1);
+    assert.equal(v(["Ada", "Ada 2"], ["zzzz", "abcd"]), 1); assert.equal(v(["Ada", "Ada 2"]), -1); assert.equal(v(["Ada 2", "Max"]), -1); assert.equal(v(["Ada", "Max"], ["zzzz", ""]), -1); assert.equal(v(["Ada", "ada"]), -1);
+    assert.equal(v(["Ada", "Max"], ["", "zzzz"]), 0); assert.equal(v(null, ["", "", "abcd"]), 2); assert.equal(v(["Ada", "Max"], ["abcd", "abcd"]), -1); assert.equal(v(["Adam", "Ada-Lou", "Ada"]), 2); }
   assert.equal(R.decodePartage(G.encodeBadge({ uid: U(1), nom: "Zoé" }), P), null);
   const f = (s, k, nom) => G.flashe(s, { uid: U(k), nom }, 100).s, table = s => s.joueurs.map(j => j.nom).join();
   let s = f(f(f(vide(), 1, "Zoé"), 2, "Max"), 3, "zoe");

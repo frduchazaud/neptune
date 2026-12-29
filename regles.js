@@ -156,7 +156,12 @@ globalThis.Regles = (() => {
 
   // Partage : « CODE » ou « CODE.noms », noms en base64url (UTF-8, un nom par ligne). Des noms illisibles
   // ou en nombre différent de l'effectif sont ignorés : le code seul suffit pour jouer.
-  const encodePartage = (code, noms) => noms ? `${code}.${btoa(String.fromCharCode(...new TextEncoder().encode(noms.join("\n")))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}` : code;
+  // Suivent, si des joueurs ont été flashés, les 4 premiers caractères de l'identifiant de chacun, vides pour les autres : « CODE.noms.aB3d..x_9Z ».
+  // Une version plus ancienne du jeu ignore cette fin.
+  const encodePartage = (code, noms, uids = []) => {
+    const n = noms ? btoa(String.fromCharCode(...new TextEncoder().encode(noms.join("\n")))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : "";
+    return [code, ...(uids.some(Boolean) ? [n, ...uids.map(u => u ? u.slice(0, 4) : "")] : n ? [n] : [])].join(".");
+  };
   const decodeNoms = (texte, n) => {
     try {
       const o = Uint8Array.from(atob(texte.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
@@ -166,8 +171,8 @@ globalThis.Regles = (() => {
   };
   // Lit une adresse complète, un partage ou un code seul.
   const decodePartage = (texte, paires) => {
-    const [code, noms] = texte.split("#").at(-1).trim().split("."), cfg = decode(code, paires);
-    return cfg && { code, cfg, noms: noms ? decodeNoms(noms, cfg.n) : null };
+    const [code, noms, ...ids] = texte.split("#").at(-1).trim().split("."), cfg = decode(code, paires);
+    return cfg && { code, cfg, noms: noms ? decodeNoms(noms, cfg.n) : null, ids: ids.length === cfg.n && ids.every(x => /^([\w-]{4})?$/.test(x)) ? ids : null };
   };
 
   return { MIN, MAX, SPECIAUX, GAIN, alea, melange, deplace, maxIntrus, suggestion, ajuste, surprise, actifs, donne, motDe, autre, a, partie, enVie, premier, parole, vote, kraken, devine, trouve, tourSuivant, points, encode, decode, encodePartage, decodePartage };

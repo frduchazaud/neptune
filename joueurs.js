@@ -115,5 +115,16 @@ globalThis.Registre = (() => {
   };
   // Le propriétaire du téléphone parmi des joueurs : par identifiant, sinon par son nom saisi à la main.
   const soi = (js, moi) => moi && (js.find(j => j.uid === moi.uid) ?? js.find(j => !j.uid && norme(j.nom) === norme(moi.nom)));
-  return { propre, encodeBadge, decodeBadge, flashe, identifie, reconnait, sansVides, attable, soi, complete, neuf, classe, anonyme, provisoire, tous, ajoute, retire, rappelle, taille, valide, valideTous, renomme, restaure, remplace, doublon, compte, oublie, zero };
+  // Ma place dans une partie reçue, ou -1 si le moindre doute subsiste : se tromper montrerait le mot d'un autre.
+  // Mon identifiant d'abord ; sinon mon nom, s'il désigne une seule place sans identifiant et qu'aucun homonyme (« Ada » et « Ada 2 ») n'est à la table.
+  const place = (moi, noms, ids) => {
+    if (!moi) return -1;
+    const seule = xs => xs.length === 1 ? xs[0] : -1, indices = (xs, f) => (xs ?? []).flatMap((x, i) => f(x, i) ? [i] : []);
+    const parId = indices(ids, x => x === moi.uid.slice(0, 4));
+    if (parId.length) return seule(parId);
+    const n = norme(moi.nom), base = norme(moi.nom.slice(0, 20)), homonyme = x => x === n || (x.startsWith(`${base} `) && /^\d+$/.test(x.slice(base.length + 1)));
+    const i = seule(indices(noms, x => homonyme(norme(x))));
+    return i >= 0 && norme(noms[i]) === n && !ids?.[i] ? i : -1;
+  };
+  return { place, propre, encodeBadge, decodeBadge, flashe, identifie, reconnait, sansVides, attable, soi, complete, neuf, classe, anonyme, provisoire, tous, ajoute, retire, rappelle, taille, valide, valideTous, renomme, restaure, remplace, doublon, compte, oublie, zero };
 })();
