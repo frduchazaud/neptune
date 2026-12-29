@@ -353,6 +353,8 @@ const message = s => s.msg ? `<p role="status">${esc(s.msg)}</p>` : "";
 const tete = (s, i, role) => portrait((s.ids[i] ?? i + 1) - 1, role);
 const grille = (s, is, a) => `<div class="grid">${is.map(i => bouton(a, `${tete(s, i)}<span>${nomDe(s, i)}</span>`, i)).join("")}</div>`;
 
+// Carte dont le mot est affiché : la toucher fait la même chose que le bouton placé dessous, décrit une seule fois.
+const carteOuverte = (contenu, a, texte, x = "") => `<div class="carte" id="carte" tabindex="-1" data-a="${a}" data-x="${x}">${contenu}</div>${bouton(a, texte, x, "go")}`;
 const secret = (g, i, nom) => {
   const m = R.motDe(g.d, i), d = g.d, c = R.autre(d, "encordes", i), e = R.autre(d, "corsaires", i);
   const ps = [
@@ -403,11 +405,11 @@ const VUES = {
   },
 
   donne: s => {
-    const g = s.g, voirCarte = i => s.ouverte
-      ? `<div class="carte" id="carte" tabindex="-1"><h3>${nomDe(s, i)}</h3>${secret(g, i, k => nomDe(s, k))}</div>`
+    const g = s.g, voirCarte = (i, a, texte) => s.ouverte
+      ? carteOuverte(`<h3>${nomDe(s, i)}</h3>${secret(g, i, k => nomDe(s, k))}`, a, texte)
       : `<button type="button" class="carte" id="carte" data-a="voir">${tete(s, i)}<h2>${nomDe(s, i)}</h2><span>Prends le téléphone, puis touche la carte à l'abri des regards.</span></button>`;
-    if (!s.multiG) return `${barre(`Carte ${s.carte + 1} sur ${g.cfg.n}`)}${voirCarte(s.carte)}${s.ouverte ? bouton("suivante", s.carte + 1 < g.cfg.n ? "Cacher et passer au suivant" : "Cacher et commencer", "", "go") : ""}`;
-    if (s.choix != null) return `${barre("Carte", "donne")}${voirCarte(s.choix)}${bouton("referme", "Cacher et revenir au code", "", s.ouverte ? "go" : "")}`;
+    if (!s.multiG) return `${barre(`Carte ${s.carte + 1} sur ${g.cfg.n}`)}${voirCarte(s.carte, "suivante", s.carte + 1 < g.cfg.n ? "Cacher et passer au suivant" : "Cacher et commencer")}`;
+    if (s.choix != null) return `${barre("Carte", "donne")}${voirCarte(s.choix, "referme", "Cacher et revenir au code")}${s.ouverte ? "" : bouton("referme", "Cacher et revenir au code")}`;
     const code = R.encode(g.cfg), { q, noms } = qrPartie(s);
     return `${barre("Chacun sur son téléphone")}<section class="panel" style="text-align:center"><p>Scanne ce QR code avec l'appareil photo de chaque téléphone.</p>${dessineQR(q)}<div class="code">${code}</div>${bouton("partage", "Partager la partie", "", "go")}${bouton("copie", "Copier le lien")}${message(s)}<p><small>La partie s'ouvre directement, chacun touche ensuite ${noms ? "son nom" : "son numéro : il y a trop de noms pour un QR code lisible, mais le lien partagé les contient"}. On peut aussi saisir le code dans « ${ENTREES.rejoindre} ».</small></p></section>
       <section class="panel"><h2>Numéros</h2><p>Touche un nom pour voir sa carte sur ce téléphone.</p><div class="grid">${s.noms.map((_, i) => bouton("regarde", `<span class="num" style="font-size:28px">${i + 1}</span><span>${nomDe(s, i)}</span>`, i)).join("")}</div></section>${bouton("va", "Tout le monde a vu son mot", "tour", "go")}`;
@@ -491,7 +493,7 @@ const VUES = {
     if (!cfg) return `${barre("Rejoindre")}<section class="panel"><h2>Scanner</h2><p>Vise le QR code affiché sur le téléphone principal.</p>${lecteur("scanne", "Scanner un QR code", "go")}</section><section class="panel"><h2>Saisir le code</h2>${saisieCode(s)}</section>`;
     const g = R.partie(cfg);
     if (num === null) return `${barre("Rejoindre")}<h2>${noms ? "Qui es-tu ?" : "Quel est ton numéro ?"}</h2><p>${noms ? "Touche ton nom pour recevoir ta carte." : "Il est affiché à côté de ton nom sur le téléphone principal."}</p><div class="grid">${Array.from({ length: cfg.n }, (_, i) => bouton("numero", noms ? `<b>${esc(noms[i])}</b>` : `<span class="num" style="font-size:30px">${i + 1}</span>`, i)).join("")}</div>${bouton("autreCode", "Saisir un autre code", "", "lien")}`;
-    return `${barre(noms ? nom(num) : `Joueur ${num + 1}`)}${s.ouverte ? `<div class="carte" id="carte" tabindex="-1">${secret(g, num, nom)}</div>${bouton("va", "Cacher", "invite", "go")}` : `<button type="button" class="carte" id="carte" data-a="voir">${portrait(num)}<h2>Ta carte</h2><span>Touche pour voir ton mot à l'abri des regards.</span></button>`}
+    return `${barre(noms ? nom(num) : `Joueur ${num + 1}`)}${s.ouverte ? carteOuverte(secret(g, num, nom), "va", "Cacher", "invite") : `<button type="button" class="carte" id="carte" data-a="voir">${portrait(num)}<h2>Ta carte</h2><span>Touche pour voir ton mot à l'abri des regards.</span></button>`}
       ${debarque()}${bouton("demande", "Quitter la partie", "quitte")}<p><small>Les votes et les éliminations se font sur le téléphone principal. Une fois la partie terminée, touche-y « Partager le score de cette partie », puis flashe ici le QR code affiché.</small></p>
       ${bouton("autreNum", noms ? "Changer de joueur" : "Changer de numéro", "", "lien")}`;
   },
@@ -651,7 +653,19 @@ const demarre = sauve => {
   try { peint(); } catch { S = { ...INIT, moi: S.moi, joueurs: S.joueurs, absents: S.absents, suiv: S.suiv, journal: S.journal, mots: S.mots }; peint(); }
   try { navigator.storage?.persist?.().catch(() => {}); } catch { /* le navigateur décide */ }
 };
-document.addEventListener("click", e => { const b = e.target.closest("button[data-a]"); if (b && !b.disabled) envoie(b.dataset.a, b.dataset.x); });
+// Double appui sur une carte : le second ne la referme pas aussitôt, et ne touche rien de l'écran suivant (la carte d'un autre, par exemple).
+const REPIT = 500;
+let montree = -REPIT, cachee = -REPIT;
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-a],.carte[data-a]"), t = performance.now();
+  if (!b || b.disabled || (e.detail && t - cachee < REPIT)) return;
+  if (b.id === "carte") {
+    if (b.dataset.a === "voir") montree = t;
+    else if (t - montree < REPIT) return;
+    else cachee = t;
+  }
+  envoie(b.dataset.a, b.dataset.x);
+});
 app.addEventListener("change", e => { if (e.target.type === "checkbox") envoie(e.target.dataset.a, e.target.dataset.x); });
 app.addEventListener("input", e => { const id = +e.target.dataset.nom; if (id) { S = { ...S, joueurs: S.joueurs.map(j => j.id === id ? { ...j, nom: e.target.value } : j) }; garde(); } });
 app.addEventListener("focusin", e => { if (e.target.dataset.nom && !rendu) e.target.select(); });
